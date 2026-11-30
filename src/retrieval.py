@@ -6,7 +6,7 @@ load_dotenv()
 # Always resolve storage relative to this file so it works regardless of where you run from
 _SRC_DIR = os.path.dirname(os.path.abspath(__file__))
 _DEFAULT_STORAGE = os.path.join(_SRC_DIR, 'storage')
-_DEFAULT_DATA = os.path.join(_SRC_DIR, '..', 'data', 'techdep_data', 'catalog.jsonl')
+_DEFAULT_DATA = os.path.join(_SRC_DIR, '..', 'Data', 'techdep_data', 'catalog.jsonl')
 from llama_index.core import VectorStoreIndex, StorageContext, Settings
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.vector_stores.chroma import ChromaVectorStore
@@ -37,6 +37,8 @@ def load_index(persist_directory=_DEFAULT_STORAGE):
     db = chromadb.PersistentClient(path=persist_directory)
     chroma_collection = db.get_or_create_collection(name="tamusa_collection")
     vector_store = ChromaVectorStore(chroma_collection=chroma_collection)
+    if chroma_collection.count() == 0:
+        raise RuntimeError("Catalog index is empty. Run python src/retrieval.py first.")
     return VectorStoreIndex.from_vector_store(vector_store=vector_store)
 
 #Returns a retriever for standalone use or testing

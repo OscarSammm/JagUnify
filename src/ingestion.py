@@ -77,6 +77,6 @@ def load_jsonl_data(jsonl_path):
     return documents
 
 if __name__ == "__main__":
-    jsonl_path = '../data/techdep_data/catalog.jsonl'
+    jsonl_path = os.path.join(os.path.dirname(__file__), '..', 'Data', 'techdep_data', 'catalog.jsonl')
     docs = load_jsonl_data(jsonl_path)
     print(f"Sample: {docs[0].metadata}")

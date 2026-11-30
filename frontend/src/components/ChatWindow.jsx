@@ -58,37 +58,22 @@ export default function ChatWindow() {
       time: formatTime(now),
     };
 
-    const history = messages.map((m) => ({ role: m.role, text: m.text }));
+    const history = messages.slice(-10).map((m) => ({ role: m.role, text: m.text.slice(0, 1000) }));
 
     setMessages((prev) => [...prev, humanMessage]);
     setInput("");
     setIsWaiting(true);
 
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
-
-      const res = await fetch("http://localhost:8000/ask", {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || "http://localhost:8000"}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: content, history }),
-        signal: controller.signal,
       });
 
-      clearTimeout(timeoutId);
-
-      // Backend returned error
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(`SERVER_ERROR:${res.status}:${text}`);
-      }
-
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-
-      // Empty or malformed response
-      if (!data || !data.answer) {
-        throw new Error("EMPTY_RESPONSE");
-      }
+      if (typeof data.answer !== "string") throw new Error("Invalid response");
 
       setMessages((prev) => [
         ...prev,
@@ -100,32 +85,17 @@ export default function ChatWindow() {
           time: formatTime(new Date()),
         },
       ]);
-    } catch (err) {
-      let message = "Unknown error.";
-
-      if (err.name === "AbortError") {
-        message = "Request timed out. The server took too long to respond.";
-      } else if (err.message.includes("Failed to fetch")) {
-        message =
-          "Cannot reach backend. Verify FastAPI is running on port 8000.";
-      } else if (err.message.startsWith("SERVER_ERROR")) {
-        message = "Backend error. Check server logs.";
-      } else if (err.message === "EMPTY_RESPONSE") {
-        message = "Received empty response from server.";
-      }
-
+    } catch {
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now() + 1,
           role: "bot",
-          text: message,
+          text: "Sorry, I'm having trouble connecting. Please try again.",
           sources: [],
           time: formatTime(new Date()),
         },
       ]);
-
-      console.error("API error:", err);
     } finally {
       setIsWaiting(false);
       if (inputRef.current) inputRef.current.focus();
