@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urlsplit
 
 REFUSAL_MSG = "I cannot find supporting information in the indexed TAMUSA documents."
 
@@ -15,7 +16,7 @@ def format_citations(response):
     if not response or not response.source_nodes:
         return {"answer": REFUSAL_MSG, "sources": []}
 
-    answer_text = response.response
+    answer_text = response.response or ""
 
     # If the LLM itself refused, normalize to the standard refusal message
     if any(pattern in answer_text.lower() for pattern in _REFUSAL_PATTERNS):
@@ -41,6 +42,17 @@ def format_citations(response):
 
     # Extract cited IDs from answer
     cited_ids = sorted({int(x) for x in re.findall(r"\[(\d+)\]", answer_text)})
+
+    if not cited_ids or any(i < 1 or i > len(response.source_nodes) for i in cited_ids):
+        return {"answer": REFUSAL_MSG, "sources": []}
+    for i in cited_ids:
+        url = response.source_nodes[i - 1].metadata.get("source_url", "")
+        try:
+            parsed = urlsplit(url)
+            if parsed.scheme != "https" or parsed.netloc.lower() != "catalog.tamusa.edu":
+                return {"answer": REFUSAL_MSG, "sources": []}
+        except (ValueError, TypeError):
+            return {"answer": REFUSAL_MSG, "sources": []}
 
     # Create mapping: old → new
     id_map = {old_id: new_id for new_id, old_id in enumerate(cited_ids, start=1)}
